@@ -1,0 +1,11 @@
+const sqlite3 = require("sqlite3").verbose();
+
+const db = new sqlite3.Database("./database.sqlite", (err) => {
+    if(err) {
+        console.error("Error al conectar la BD", err);
+    }else {
+        console.log("Conectado a la BD, sqlite");
+    }
+});
+
+module.exports = db;
