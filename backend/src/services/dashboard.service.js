@@ -12,8 +12,8 @@ const DashboardService = {
             SELECT p.id, p.nombre, SUM(v.stock) as stock_total
             FROM productos p
             JOIN variantes v ON v.producto_id = p.id
-            GROUP BY p.id
-            HAVING stock_total < 10
+            GROUP BY p.id, p.nombre
+            HAVING SUM(v.stock) < 10
         `);
 
         const garantiasData = await dbGet(`SELECT COUNT(*) as total FROM garantias`);
@@ -45,7 +45,7 @@ const DashboardService = {
             FROM detalle_venta dv
             JOIN variantes var ON dv.variante_id = var.id
             JOIN productos p ON var.producto_id = p.id
-            GROUP BY dv.variante_id
+            GROUP BY dv.variante_id, p.nombre, var.sabor
             ORDER BY total_vendido DESC
             LIMIT 5
         `);
@@ -85,7 +85,7 @@ const DashboardService = {
             LEFT JOIN variantes var ON var.producto_id = p.id
             LEFT JOIN detalle_venta dv ON dv.variante_id = var.id
             LEFT JOIN ventas ve ON dv.venta_id = ve.id
-            GROUP BY p.id
+            GROUP BY p.id, p.nombre, p.referencia
             ORDER BY total_ventas DESC
         `);
 

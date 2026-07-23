@@ -53,7 +53,7 @@ const ComprasService = {
             FROM compras c
             JOIN proveedores p ON c.proveedor_id = p.id
             JOIN detalle_compra dc ON dc.compra_id = c.id
-            GROUP BY c.id
+            GROUP BY c.id, c.fecha, c.costoEnvio, c.total, p.nombre
             ORDER BY c.fecha DESC
         `);
 
