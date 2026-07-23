@@ -13,10 +13,14 @@ if (isPostgres) {
     // PostgreSQL (Producción — Supabase/Render)
     // ========================================
     const { Pool } = require("pg");
+    const dns = require("dns");
 
     const pool = new Pool({
         connectionString: process.env.DATABASE_URL,
-        ssl: { rejectUnauthorized: false }
+        ssl: { rejectUnauthorized: false },
+        lookup: (hostname, options, callback) => {
+            dns.lookup(hostname, { ...options, family: 4 }, callback);
+        }
     });
 
     pool.on("connect", () => {
