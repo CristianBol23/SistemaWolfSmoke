@@ -3,7 +3,11 @@ const cors = require("cors");
 
 const app = express();
 
-app.use(cors());
+const allowedOrigins = process.env.FRONTEND_URL
+    ? [process.env.FRONTEND_URL, "http://localhost:5173"]
+    : undefined; // undefined = allow all origins in dev
+
+app.use(cors(allowedOrigins ? { origin: allowedOrigins } : {}));
 app.use(express.json());
 
 // Middlewares
@@ -23,6 +27,7 @@ app.use("/api/gastos", require("./routes/gastos.routes"));
 app.use("/api/garantias", require("./routes/garantias.routes"));
 app.use("/api/reportes", require("./routes/reportes.routes"));
 app.use("/api/dashboard", require("./routes/dashboard.routes"));
+app.use("/api/bolsillos", require("./routes/bolsillos.routes"));
 
 // Root endpoint
 app.get("/api", (req, res) => {

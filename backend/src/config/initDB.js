@@ -1,130 +1,138 @@
-const { db } = require("./database");
+require("dotenv").config();
+const { db, isPostgres } = require("./database");
 
-db.serialize(() => {
-    // Productos
-    db.run(`
-        CREATE TABLE IF NOT EXISTS productos (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            nombre TEXT,
-            referencia TEXT
-        )
-    `);
+const tables = [
+    `CREATE TABLE IF NOT EXISTS productos (
+        id {{SERIAL}},
+        nombre TEXT,
+        referencia TEXT
+    )`,
+    `CREATE TABLE IF NOT EXISTS variantes (
+        id {{SERIAL}},
+        producto_id INTEGER,
+        sabor TEXT,
+        stock INTEGER DEFAULT 0,
+        FOREIGN KEY(producto_id) REFERENCES productos(id)
+    )`,
+    `CREATE TABLE IF NOT EXISTS proveedores (
+        id {{SERIAL}},
+        nombre TEXT,
+        ciudad TEXT
+    )`,
+    `CREATE TABLE IF NOT EXISTS compras (
+        id {{SERIAL}},
+        proveedor_id INTEGER,
+        fecha TEXT,
+        costoEnvio DOUBLE PRECISION,
+        total DOUBLE PRECISION DEFAULT 0
+    )`,
+    `CREATE TABLE IF NOT EXISTS detalle_compra (
+        id {{SERIAL}},
+        compra_id INTEGER,
+        producto_id INTEGER,
+        cajas INTEGER,
+        unidades_por_caja INTEGER,
+        costo_caja DOUBLE PRECISION
+    )`,
+    `CREATE TABLE IF NOT EXISTS recepciones (
+        id {{SERIAL}},
+        compra_id INTEGER,
+        fecha TEXT
+    )`,
+    `CREATE TABLE IF NOT EXISTS detalle_recepcion (
+        id {{SERIAL}},
+        recepcion_id INTEGER,
+        variante_id INTEGER,
+        cantidad INTEGER,
+        costo_unitario DOUBLE PRECISION
+    )`,
+    `CREATE TABLE IF NOT EXISTS ventas (
+        id {{SERIAL}},
+        fecha TEXT,
+        total DOUBLE PRECISION,
+        metodo_pago TEXT,
+        ganancia_domicilio DOUBLE PRECISION DEFAULT 0,
+        ganancia DOUBLE PRECISION
+    )`,
+    `CREATE TABLE IF NOT EXISTS detalle_venta (
+        id {{SERIAL}},
+        venta_id INTEGER,
+        variante_id INTEGER,
+        cantidad INTEGER,
+        precio_unitario DOUBLE PRECISION
+    )`,
+    `CREATE TABLE IF NOT EXISTS gastos (
+        id {{SERIAL}},
+        fecha TEXT,
+        tipo TEXT,
+        descripcion TEXT,
+        valor DOUBLE PRECISION
+    )`,
+    `CREATE TABLE IF NOT EXISTS garantias (
+        id {{SERIAL}},
+        venta_id INTEGER,
+        detalle_venta_id INTEGER,
+        variante_id INTEGER,
+        cantidad INTEGER DEFAULT 1,
+        tipo TEXT,
+        estado TEXT DEFAULT 'pendiente',
+        motivo TEXT,
+        monto_reembolso DOUBLE PRECISION DEFAULT 0,
+        nueva_variante_id INTEGER,
+        excedente DOUBLE PRECISION DEFAULT 0,
+        diferencia_reembolso DOUBLE PRECISION DEFAULT 0,
+        fecha TEXT,
+        FOREIGN KEY(venta_id) REFERENCES ventas(id),
+        FOREIGN KEY(variante_id) REFERENCES variantes(id)
+    )`,
+    `CREATE TABLE IF NOT EXISTS bolsillos (
+        id {{SERIAL}},
+        tipo TEXT NOT NULL,
+        nombre TEXT,
+        producto_id INTEGER,
+        saldo_nequi DOUBLE PRECISION DEFAULT 0,
+        saldo_efectivo DOUBLE PRECISION DEFAULT 0,
+        FOREIGN KEY(producto_id) REFERENCES productos(id)
+    )`,
+    `CREATE TABLE IF NOT EXISTS movimientos_bolsillo (
+        id {{SERIAL}},
+        bolsillo_id INTEGER NOT NULL,
+        tipo TEXT NOT NULL,
+        monto DOUBLE PRECISION NOT NULL,
+        metodo_pago TEXT NOT NULL,
+        descripcion TEXT,
+        fecha TEXT NOT NULL,
+        FOREIGN KEY(bolsillo_id) REFERENCES bolsillos(id)
+    )`
+];
 
-    // Variantes
-    db.run(`
-        CREATE TABLE IF NOT EXISTS variantes (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            producto_id INTEGER,
-            sabor TEXT,
-            stock INTEGER DEFAULT 0,
-            FOREIGN KEY(producto_id) REFERENCES productos(id)
-        )
-    `);
+const initDB = async () => {
+    const serialPlaceholder = isPostgres
+        ? "SERIAL PRIMARY KEY"
+        : "INTEGER PRIMARY KEY AUTOINCREMENT";
 
-    // Proveedores
-    db.run(`
-        CREATE TABLE IF NOT EXISTS proveedores (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            nombre TEXT,
-            ciudad TEXT
-        )
-    `);
+    if (isPostgres) {
+        // PostgreSQL: ejecutar queries secuencialmente con pool.query
+        for (const sql of tables) {
+            const pgSql = sql.replace(/\{\{SERIAL\}\}/g, serialPlaceholder);
+            try {
+                await db.query(pgSql);
+            } catch (err) {
+                console.error("Error al crear tabla en PostgreSQL:", err.message);
+            }
+        }
+        console.log("Tablas creadas en PostgreSQL");
+    } else {
+        // SQLite: usar db.serialize + db.run
+        db.serialize(() => {
+            for (const sql of tables) {
+                const sqliteSql = sql.replace(/\{\{SERIAL\}\}/g, serialPlaceholder)
+                    .replace(/DOUBLE PRECISION/g, "REAL");
+                db.run(sqliteSql);
+            }
+            console.log("Tablas creadas en SQLite");
+        });
+    }
+};
 
-    // Compras
-    db.run(`
-        CREATE TABLE IF NOT EXISTS compras (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            proveedor_id INTEGER,
-            fecha TEXT,
-            costoEnvio REAL,
-            total REAL DEFAULT 0
-        )
-    `);
-
-    // DETALLE COMPRA
-    db.run(`
-        CREATE TABLE IF NOT EXISTS detalle_compra (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            compra_id INTEGER,
-            producto_id INTEGER,
-            cajas INTEGER,
-            unidades_por_caja INTEGER,
-            costo_caja REAL 
-        )
-    `);
-
-    // RECEPCION (lo que realmente llegó)
-    db.run(`
-        CREATE TABLE IF NOT EXISTS recepciones (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            compra_id INTEGER,
-            fecha TEXT
-        )
-    `);
-
-    // DETALLE RECEPCION (por sabores)
-    db.run(`
-        CREATE TABLE IF NOT EXISTS detalle_recepcion (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            recepcion_id INTEGER,
-            variante_id INTEGER,
-            cantidad INTEGER,
-            costo_unitario REAL
-        )
-    `);
-
-    db.run(`
-        CREATE TABLE IF NOT EXISTS ventas (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            fecha TEXT,
-            total REAL,
-            metodo_pago TEXT,
-            ganancia_domicilio REAL DEFAULT 0,
-            ganancia REAL
-        )
-    `);
-
-    
-    db.run(`
-        CREATE TABLE IF NOT EXISTS detalle_venta (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            venta_id INTEGER,
-            variante_id INTEGER,
-            cantidad INTEGER,
-            precio_unitario REAL   
-        )
-    `);
-
-    db.run(`
-        CREATE TABLE IF NOT EXISTS gastos (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            fecha TEXT,
-            tipo TEXT,
-            descripcion TEXT,
-            valor REAL
-        )
-    `);
-
-    // Garantías / Devoluciones
-    db.run(`
-        CREATE TABLE IF NOT EXISTS garantias (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            venta_id INTEGER,
-            detalle_venta_id INTEGER,
-            variante_id INTEGER,
-            cantidad INTEGER DEFAULT 1,
-            tipo TEXT,
-            estado TEXT DEFAULT 'pendiente',
-            motivo TEXT,
-            monto_reembolso REAL DEFAULT 0,
-            nueva_variante_id INTEGER,
-            excedente REAL DEFAULT 0,
-            diferencia_reembolso REAL DEFAULT 0,
-            fecha TEXT,
-            FOREIGN KEY(venta_id) REFERENCES ventas(id),
-            FOREIGN KEY(variante_id) REFERENCES variantes(id)
-        )
-    `);
-
-    console.log("Tablas creadas");
-});
+initDB();

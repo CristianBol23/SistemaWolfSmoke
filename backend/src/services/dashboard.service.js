@@ -62,6 +62,33 @@ const DashboardService = {
         const mesActual = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
         const ventasMesData = await dbGet(`SELECT COALESCE(SUM(total), 0) as total, COUNT(*) as cantidad FROM ventas WHERE fecha LIKE ?`, [`${mesActual}%`]);
 
+        // Desglose de Caja (Efectivo, Nequi, Domicilios)
+        const cajaData = await dbGet(`
+            SELECT 
+                COALESCE(SUM(CASE WHEN metodo_pago = 'nequi' THEN total ELSE 0 END), 0) as total_nequi,
+                COALESCE(SUM(CASE WHEN metodo_pago = 'efectivo' THEN total ELSE 0 END), 0) as total_efectivo,
+                COALESCE(SUM(ganancia_domicilio), 0) as total_domicilio,
+                COALESCE(SUM(total), 0) as total_dinero
+            FROM ventas
+        `);
+
+        // Ventas totales por producto con desglose por método de pago
+        const ventasPorProducto = await dbAll(`
+            SELECT 
+                p.id, 
+                p.nombre, 
+                p.referencia,
+                COALESCE(SUM(dv.cantidad * dv.precio_unitario), 0) as total_ventas,
+                COALESCE(SUM(CASE WHEN ve.metodo_pago = 'nequi' THEN dv.cantidad * dv.precio_unitario ELSE 0 END), 0) as total_nequi,
+                COALESCE(SUM(CASE WHEN ve.metodo_pago = 'efectivo' THEN dv.cantidad * dv.precio_unitario ELSE 0 END), 0) as total_efectivo
+            FROM productos p
+            LEFT JOIN variantes var ON var.producto_id = p.id
+            LEFT JOIN detalle_venta dv ON dv.variante_id = var.id
+            LEFT JOIN ventas ve ON dv.venta_id = ve.id
+            GROUP BY p.id
+            ORDER BY total_ventas DESC
+        `);
+
         return {
             ventas: ventasData.total_ventas,
             ganancias: gananciasData.total_ganancias,
@@ -76,7 +103,12 @@ const DashboardService = {
             productos_mas_vendidos: productosMasVendidos,
             actividad_reciente: actividad,
             ventas_mes: ventasMesData.total,
-            cantidad_ventas_mes: ventasMesData.cantidad
+            cantidad_ventas_mes: ventasMesData.cantidad,
+            caja_nequi: cajaData.total_nequi,
+            caja_efectivo: cajaData.total_efectivo,
+            caja_domicilio: cajaData.total_domicilio,
+            caja_total: cajaData.total_dinero,
+            ventas_por_producto: ventasPorProducto
         };
     }
 };

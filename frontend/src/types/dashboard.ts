@@ -34,6 +34,15 @@ export interface ProductoStockBajo {
     stock_total: number;
 }
 
+export interface ProductoVentas {
+    id: number;
+    nombre: string;
+    referencia: string;
+    total_ventas: number;
+    total_nequi: number;
+    total_efectivo: number;
+}
+
 export interface DashboardData {
     ventas: number;
     ganancias: number;
@@ -49,4 +58,9 @@ export interface DashboardData {
     actividad_reciente: Actividad[];
     ventas_mes: number;
     cantidad_ventas_mes: number;
+    caja_nequi: number;
+    caja_efectivo: number;
+    caja_domicilio: number;
+    caja_total: number;
+    ventas_por_producto: ProductoVentas[];
 }

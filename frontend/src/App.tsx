@@ -10,6 +10,7 @@ import Compras from "./pages/Compras.js";
 import Gastos from "./pages/Gastos.js";
 import Recepciones from "./pages/Recepciones.js";
 import Garantias from "./pages/Garantias.js";
+import Bolsillos from "./pages/Bolsillos.js";
 
 export default function App() {
   return (
@@ -23,6 +24,7 @@ export default function App() {
           <Route path="/gastos" element={<Gastos />} />
           <Route path="/recepciones" element={<Recepciones />} />
           <Route path="/garantias" element={<Garantias />} />
+          <Route path="/bolsillos" element={<Bolsillos />} />
         </Routes>
       </MainLayout>
       <ToastContainer />

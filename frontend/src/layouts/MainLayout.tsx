@@ -17,6 +17,7 @@ export default function MainLayout({ children }: Props) {
     { name: "Gastos", path:"/gastos" },
     { name: "Recepciones", path:"/recepciones"},
     { name: "Garantías", path:"/garantias"},
+    { name: "Bolsillos", path:"/bolsillos"},
   ];
 
   return (
