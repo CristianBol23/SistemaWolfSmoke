@@ -81,6 +81,8 @@ const tables = [
         nueva_variante_id INTEGER,
         excedente DOUBLE PRECISION DEFAULT 0,
         diferencia_reembolso DOUBLE PRECISION DEFAULT 0,
+        metodo_pago_reembolso TEXT,
+        metodo_pago_excedente TEXT,
         fecha TEXT,
         FOREIGN KEY(venta_id) REFERENCES ventas(id),
         FOREIGN KEY(variante_id) REFERENCES variantes(id)
@@ -121,6 +123,8 @@ const initDB = async () => {
                 console.error("Error al crear tabla en PostgreSQL:", err.message);
             }
         }
+        try { await db.query(`ALTER TABLE garantias ADD COLUMN metodo_pago_reembolso TEXT`); } catch(e){}
+        try { await db.query(`ALTER TABLE garantias ADD COLUMN metodo_pago_excedente TEXT`); } catch(e){}
         console.log("Tablas creadas en PostgreSQL");
     } else {
         // SQLite: usar db.serialize + db.run
@@ -130,6 +134,8 @@ const initDB = async () => {
                     .replace(/DOUBLE PRECISION/g, "REAL");
                 db.run(sqliteSql);
             }
+            db.run(`ALTER TABLE garantias ADD COLUMN metodo_pago_reembolso TEXT`, () => {});
+            db.run(`ALTER TABLE garantias ADD COLUMN metodo_pago_excedente TEXT`, () => {});
             console.log("Tablas creadas en SQLite");
         });
     }

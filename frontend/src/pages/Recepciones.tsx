@@ -68,7 +68,6 @@ export default function Recepciones() {
 
     useEffect(() => {
         fetchComprasPendientes();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const compraSeleccionada = compras.find((c) => c.id === compraId);
@@ -164,7 +163,7 @@ export default function Recepciones() {
 
         const costo = Number(costoUnitario);
         if (!costoUnitario || costo < 0) {
-            toast.warning("Ingresa un costo unitario de importación válido");
+            toast.warning("Ingresa un costo unitario de adquisición válido");
             return;
         }
 
@@ -383,31 +382,45 @@ export default function Recepciones() {
                             Selecciona un producto para habilitar sabores:
                         </p>
                         <div className="space-y-2">
-                            {compraSeleccionada.productos.map((prod, idx) => (
-                                <div
-                                    key={idx}
-                                    className={`flex justify-between items-center text-sm p-3 rounded-xl cursor-pointer transition-all border ${
-                                        selectedProductId === prod.producto_id
-                                            ? "bg-zinc-850 border-zinc-650 text-white shadow-md"
-                                            : "bg-zinc-900/50 border-zinc-850 hover:border-zinc-750"
-                                    }`}
-                                    onClick={() => seleccionarProducto(prod.producto_id)}
-                                >
-                                    <div className="flex items-center gap-2">
-                                        {selectedProductId === prod.producto_id && (
-                                            <span className="text-emerald-450 text-xs">▶</span>
-                                        )}
-                                        <div>
-                                            <span className="text-white font-semibold">{prod.nombre}</span>
-                                            <span className="text-zinc-500 font-mono text-xs ml-1.5">({prod.referencia})</span>
+                            {compraSeleccionada.productos.map((prod, idx) => {
+                                const prodRecibidas = prod.unidades_recibidas ?? 0;
+                                const prodCompradas = prod.unidades_compradas ?? (prod.cajas * prod.unidades_por_caja);
+                                const pct = prodCompradas > 0 ? Math.min(100, Math.round((prodRecibidas / prodCompradas) * 100)) : 0;
+                                return (
+                                    <div
+                                        key={idx}
+                                        className={`flex flex-col md:flex-row justify-between md:items-center text-sm p-3 rounded-xl cursor-pointer transition-all border gap-2 ${
+                                            selectedProductId === prod.producto_id
+                                                ? "bg-zinc-850 border-zinc-650 text-white shadow-md"
+                                                : "bg-zinc-900/50 border-zinc-850 hover:border-zinc-750"
+                                        }`}
+                                        onClick={() => seleccionarProducto(prod.producto_id)}
+                                    >
+                                        <div className="flex items-center gap-2">
+                                            {selectedProductId === prod.producto_id && (
+                                                <span className="text-emerald-450 text-xs">▶</span>
+                                            )}
+                                            <div>
+                                                <span className="text-white font-semibold">{prod.nombre}</span>
+                                                <span className="text-zinc-500 font-mono text-xs ml-1.5">({prod.referencia})</span>
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-3 text-xs">
+                                            <div className="text-right">
+                                                <span className="text-zinc-400">Ingresadas: </span>
+                                                <span className="text-emerald-400 font-bold">{prodRecibidas}</span>
+                                                <span className="text-zinc-500"> / {prodCompradas} uds</span>
+                                            </div>
+                                            <div className="w-16 h-1.5 bg-zinc-800 rounded-full overflow-hidden border border-zinc-750">
+                                                <div
+                                                    className="h-full bg-emerald-500 rounded-full transition-all"
+                                                    style={{ width: `${pct}%` }}
+                                                ></div>
+                                            </div>
                                         </div>
                                     </div>
-                                    <div className="text-zinc-400 text-xs">
-                                        <span>{prod.cajas} cajas × {prod.unidades_por_caja} uds = </span>
-                                        <span className="text-white font-bold">{prod.cajas * prod.unidades_por_caja} uds</span>
-                                    </div>
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
                         <div className="pt-3 border-t border-zinc-850 flex justify-between text-xs text-zinc-400">
                             <span>
@@ -534,16 +547,19 @@ export default function Recepciones() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
                     <div className="flex flex-col gap-2">
                         <label className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">
-                            Costo Unitario de Envío/Importación
+                            Costo Unitario de Adquisición
                         </label>
                         <input
                             type="number"
-                            placeholder="Ej. 1500"
+                            placeholder="Ej. 15000"
                             value={costoUnitario}
                             onChange={(e) => handleNumChange(e.target.value, setCostoUnitario)}
                             min={0}
                             className="bg-zinc-800 border border-zinc-700 text-white p-3 rounded-xl placeholder:text-zinc-550 focus:ring-2 focus:ring-zinc-650 focus:outline-none transition-all"
                         />
+                        <p className="text-[11px] text-zinc-400 mt-1 leading-snug">
+                            💡 <span className="text-zinc-300 font-medium">¿Para qué sirve?</span> Este es el costo base de adquisición por unidad. Se utiliza para calcular la <strong className="text-emerald-400">ganancia neta</strong> de cada venta.
+                        </p>
                     </div>
 
                     <button

@@ -7,6 +7,6 @@ export interface ProductoCompra {
 
 export interface CompraPayload {
     proveedor_id: number;
-    costo_envio: number;
+    costo_envio?: number;
     productos: ProductoCompra[];
 }

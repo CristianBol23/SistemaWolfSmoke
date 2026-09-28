@@ -16,6 +16,8 @@ export const GarantiasService = {
         motivo: string;
         nueva_variante_id?: number | null;
         precio_nuevo?: number | null;
+        metodo_pago_reembolso?: string;
+        metodo_pago_excedente?: string;
     }): Promise<{
         id: number;
         tipo: string;

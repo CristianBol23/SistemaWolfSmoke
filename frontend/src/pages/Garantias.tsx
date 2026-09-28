@@ -4,6 +4,7 @@ import { VentasService } from "../services/ventas.service";
 import { VariantesService } from "../services/variantes.service";
 import { formatCurrency, formatDate, handleNumChange } from "../utils/formatters";
 import { toast } from "../utils/toast";
+import Modal from "../components/Modal";
 import type { Garantia } from "../types/garantia";
 import type { VentaCompleta } from "../types/venta";
 import type { Variante } from "../types/variante";
@@ -22,6 +23,15 @@ export default function Garantias() {
     const [motivo, setMotivo] = useState("");
     const [nuevaVarianteId, setNuevaVarianteId] = useState<number | "">("");
     const [precioNuevo, setPrecioNuevo] = useState<number | "">("");
+    const [metodoPagoReembolso, setMetodoPagoReembolso] = useState<'nequi' | 'efectivo'>('efectivo');
+    const [metodoPagoExcedente, setMetodoPagoExcedente] = useState<'nequi' | 'efectivo'>('efectivo');
+
+    // Modales State
+    const [isVentaModalOpen, setIsVentaModalOpen] = useState(false);
+    const [searchVenta, setSearchVenta] = useState("");
+
+    const [isNuevoProductoModalOpen, setIsNuevoProductoModalOpen] = useState(false);
+    const [searchNuevoProducto, setSearchNuevoProducto] = useState("");
 
     const fetchData = async () => {
         try {
@@ -60,6 +70,28 @@ export default function Garantias() {
         if (!nuevaVarianteId) return null;
         return variantes.find(v => v.id === Number(nuevaVarianteId)) || null;
     }, [nuevaVarianteId, variantes]);
+
+    // Filtrar ventas para el modal
+    const ventasFiltradas = useMemo(() => {
+        if (!searchVenta.trim()) return ventas;
+        const query = searchVenta.toLowerCase();
+        return ventas.filter(v => 
+            v.id.toString().includes(query) ||
+            v.metodo_pago.toLowerCase().includes(query) ||
+            v.productos.some(p => p.producto_nombre.toLowerCase().includes(query) || p.sabor.toLowerCase().includes(query))
+        );
+    }, [ventas, searchVenta]);
+
+    // Filtrar variantes con stock para el modal de reemplazo
+    const variantesConStock = useMemo(() => {
+        const conStock = variantes.filter(v => v.stock > 0);
+        if (!searchNuevoProducto.trim()) return conStock;
+        const query = searchNuevoProducto.toLowerCase();
+        return conStock.filter(v => 
+            v.nombre.toLowerCase().includes(query) ||
+            v.sabor.toLowerCase().includes(query)
+        );
+    }, [variantes, searchNuevoProducto]);
 
     // Calcular montos de pre-visualización para devolución
     const preCalculo = useMemo(() => {
@@ -110,9 +142,24 @@ export default function Garantias() {
         }
     }, [tipo, detalleSeleccionado, cantidad, precioNuevo]);
 
+    const seleccionarVenta = (v: VentaCompleta) => {
+        setVentaId(v.id);
+        if (v.productos && v.productos.length > 0) {
+            setDetalleVentaId(v.productos[0].id);
+        } else {
+            setDetalleVentaId("");
+        }
+        setIsVentaModalOpen(false);
+    };
+
+    const seleccionarVarianteReemplazo = (v: Variante) => {
+        setNuevaVarianteId(v.id);
+        setIsNuevoProductoModalOpen(false);
+    };
+
     const guardarGarantia = async () => {
         if (!ventaId || !detalleVentaId || !cantidad || !motivo.trim()) {
-            toast.warning("Completa los campos obligatorios");
+            toast.warning("Completa todos los campos obligatorios");
             return;
         }
 
@@ -124,7 +171,7 @@ export default function Garantias() {
         }
 
         if (tipo === "cambio" && (!nuevaVarianteId || precioNuevo === "")) {
-            toast.warning("Selecciona el producto de reemplazo y su precio");
+            toast.warning("Selecciona el producto de reemplazo y su precio de venta");
             return;
         }
 
@@ -142,10 +189,12 @@ export default function Garantias() {
                 tipo,
                 motivo: motivo.trim(),
                 nueva_variante_id: tipo === "cambio" ? Number(nuevaVarianteId) : null,
-                precio_nuevo: tipo === "cambio" ? Number(precioNuevo) : null
+                precio_nuevo: tipo === "cambio" ? Number(precioNuevo) : null,
+                metodo_pago_reembolso: tipo === "devolucion" || (tipo === "cambio" && calculoCambio?.badge === "REEMBOLSO") ? metodoPagoReembolso : undefined,
+                metodo_pago_excedente: tipo === "cambio" && calculoCambio?.badge === "EXCEDENTE" ? metodoPagoExcedente : undefined
             });
 
-            toast.success("Garantía registrada exitosamente");
+            toast.success("Garantía registrada exitosamente y bolsillos actualizados");
             
             // Reset Form
             setVentaId("");
@@ -155,6 +204,8 @@ export default function Garantias() {
             setNuevaVarianteId("");
             setPrecioNuevo("");
             setTipo("devolucion");
+            setMetodoPagoReembolso("efectivo");
+            setMetodoPagoExcedente("efectivo");
             
             fetchData();
         } catch (error: any) {
@@ -175,10 +226,10 @@ export default function Garantias() {
     };
 
     const eliminarGarantia = async (id: number) => {
-        if (!window.confirm("¿Seguro que deseas eliminar esta garantía?")) return;
+        if (!window.confirm("¿Seguro que deseas eliminar esta garantía? Los saldos en bolsillos y el inventario serán revertidos.")) return;
         try {
             await GarantiasService.delete(id);
-            toast.success("Garantía eliminada exitosamente");
+            toast.success("Garantía eliminada y bolsillos/inventario revertidos");
             fetchData();
         } catch (error) {
             console.error(error);
@@ -202,8 +253,114 @@ export default function Garantias() {
             {/* Header */}
             <div>
                 <h1 className="text-3xl font-extrabold text-white tracking-tight">Garantías y Devoluciones</h1>
-                <p className="text-zinc-400 mt-1">Gestiona cambios de productos defectuosos y reembolsos monetarios.</p>
+                <p className="text-zinc-400 mt-1">Gestiona cambios de productos defectuosos, reembolsos e integración automática con bolsillos.</p>
             </div>
+
+            {/* MODAL SELECCIONAR VENTA ORIGINAL */}
+            <Modal
+                isOpen={isVentaModalOpen}
+                onClose={() => {
+                    setIsVentaModalOpen(false);
+                    setSearchVenta("");
+                }}
+                title="Seleccionar Venta Original"
+            >
+                <div className="space-y-4">
+                    <input
+                        type="text"
+                        placeholder="Buscar por ID de venta, método de pago o producto..."
+                        value={searchVenta}
+                        onChange={e => setSearchVenta(e.target.value)}
+                        className="w-full bg-zinc-950 border border-zinc-800 p-3 rounded-xl text-white text-sm outline-none focus:border-amber-500 transition-all placeholder:text-zinc-600"
+                    />
+
+                    <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
+                        {ventasFiltradas.length === 0 ? (
+                            <p className="text-zinc-550 text-sm text-center py-6">No se encontraron ventas.</p>
+                        ) : (
+                            ventasFiltradas.map(v => (
+                                <div
+                                    key={v.id}
+                                    onClick={() => seleccionarVenta(v)}
+                                    className={`p-4 rounded-xl border transition-all cursor-pointer space-y-2 ${
+                                        ventaId === v.id
+                                            ? "bg-amber-500/10 border-amber-500 text-white shadow-md"
+                                            : "bg-zinc-950/60 border-zinc-850 hover:border-zinc-700"
+                                    }`}
+                                >
+                                    <div className="flex justify-between items-center">
+                                        <div className="flex items-center gap-2">
+                                            <span className="font-extrabold text-white text-sm">Venta #{v.id}</span>
+                                            <span className="text-zinc-500 text-xs font-mono">• {formatDate(v.fecha).split(',')[0]}</span>
+                                        </div>
+                                        <span className="bg-zinc-850 text-emerald-450 font-bold px-2.5 py-1 rounded-lg text-xs border border-zinc-750">
+                                            ${formatCurrency(v.total)} ({v.metodo_pago})
+                                        </span>
+                                    </div>
+
+                                    {/* Items de la venta */}
+                                    <div className="bg-zinc-900/50 p-2.5 rounded-lg space-y-1 text-xs text-zinc-300">
+                                        {v.productos.map(p => (
+                                            <div key={p.id} className="flex justify-between items-center">
+                                                <span>• {p.producto_nombre} <strong className="text-zinc-400">({p.sabor})</strong></span>
+                                                <span className="text-zinc-400">x{p.cantidad} @ ${formatCurrency(p.precio_unitario)}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            ))
+                        )}
+                    </div>
+                </div>
+            </Modal>
+
+            {/* MODAL SELECCIONAR NUEVO PRODUCTO (REEMPLAZO) */}
+            <Modal
+                isOpen={isNuevoProductoModalOpen}
+                onClose={() => {
+                    setIsNuevoProductoModalOpen(false);
+                    setSearchNuevoProducto("");
+                }}
+                title="Seleccionar Producto de Reemplazo"
+            >
+                <div className="space-y-4">
+                    <input
+                        type="text"
+                        placeholder="Buscar por referencia o sabor..."
+                        value={searchNuevoProducto}
+                        onChange={e => setSearchNuevoProducto(e.target.value)}
+                        className="w-full bg-zinc-950 border border-zinc-800 p-3 rounded-xl text-white text-sm outline-none focus:border-amber-500 transition-all placeholder:text-zinc-600"
+                    />
+
+                    <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
+                        {variantesConStock.length === 0 ? (
+                            <p className="text-zinc-550 text-sm text-center py-6">No hay productos disponibles en inventario.</p>
+                        ) : (
+                            variantesConStock.map(v => (
+                                <div
+                                    key={v.id}
+                                    onClick={() => seleccionarVarianteReemplazo(v)}
+                                    className={`flex justify-between items-center p-3.5 rounded-xl border transition-all cursor-pointer ${
+                                        nuevaVarianteId === v.id
+                                            ? "bg-amber-500/10 border-amber-500 text-white shadow-md"
+                                            : "bg-zinc-950/60 border-zinc-850 hover:border-zinc-700"
+                                    }`}
+                                >
+                                    <div>
+                                        <p className="font-bold text-sm text-white">{v.nombre}</p>
+                                        <p className="text-zinc-400 text-xs mt-0.5">Sabor: <span className="text-amber-400 font-semibold">{v.sabor}</span></p>
+                                    </div>
+                                    <div className="text-right">
+                                        <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs px-2.5 py-1 rounded-lg font-bold">
+                                            Disp: {v.stock} uds
+                                        </span>
+                                    </div>
+                                </div>
+                            ))
+                        )}
+                    </div>
+                </div>
+            </Modal>
 
             {/* Formulario */}
             <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-850 rounded-2xl p-6 shadow-xl space-y-6">
@@ -213,19 +370,18 @@ export default function Garantias() {
                     {/* Venta Original */}
                     <div className="flex flex-col gap-2">
                         <label className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">Venta Original (# ID)</label>
-                        <select 
-                            value={ventaId} 
-                            onChange={e => {
-                                setVentaId(e.target.value === "" ? "" : Number(e.target.value));
-                                setDetalleVentaId(""); // Reset child
-                            }}
-                            className="bg-zinc-800 border border-zinc-700 text-white p-3 rounded-xl focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 focus:outline-none transition-all"
+                        <button
+                            type="button"
+                            onClick={() => setIsVentaModalOpen(true)}
+                            className="bg-zinc-800 border border-zinc-700 text-white p-3 rounded-xl focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 focus:outline-none text-left truncate flex justify-between items-center hover:bg-zinc-750 transition-all cursor-pointer text-sm"
                         >
-                            <option value="">Selecciona la venta...</option>
-                            {ventas.map(v => (
-                                <option key={v.id} value={v.id}>Venta #{v.id} - {formatDate(v.fecha).split(',')[0]}</option>
-                            ))}
-                        </select>
+                            <span className="truncate">
+                                {ventaSeleccionada 
+                                    ? `Venta #${ventaSeleccionada.id} - ${formatDate(ventaSeleccionada.fecha).split(',')[0]} ($${formatCurrency(ventaSeleccionada.total)})`
+                                    : "Seleccionar Venta..."}
+                            </span>
+                            <span className="text-zinc-500 text-xs ml-2">▼</span>
+                        </button>
                     </div>
 
                     {/* Producto Dañado */}
@@ -235,7 +391,7 @@ export default function Garantias() {
                             value={detalleVentaId} 
                             onChange={e => setDetalleVentaId(e.target.value === "" ? "" : Number(e.target.value))}
                             disabled={!ventaId}
-                            className="bg-zinc-800 border border-zinc-700 text-white p-3 rounded-xl focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 focus:outline-none transition-all disabled:opacity-50"
+                            className="bg-zinc-800 border border-zinc-700 text-white p-3 rounded-xl focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 focus:outline-none transition-all disabled:opacity-50 text-sm cursor-pointer"
                         >
                             <option value="">Selecciona el producto...</option>
                             {ventaSeleccionada?.productos.map(p => (
@@ -253,7 +409,7 @@ export default function Garantias() {
                             value={cantidad}
                             onChange={e => handleNumChange(e.target.value, setCantidad)}
                             disabled={!detalleVentaId}
-                            className="bg-zinc-800 border border-zinc-700 text-white p-3 rounded-xl placeholder:text-zinc-500 focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 focus:outline-none transition-all disabled:opacity-50"
+                            className="bg-zinc-800 border border-zinc-700 text-white p-3 rounded-xl placeholder:text-zinc-500 focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 focus:outline-none transition-all disabled:opacity-50 text-sm"
                         />
                         {detalleSeleccionado && (
                             <p className="text-[10px] text-zinc-500 font-bold uppercase">Máx: {detalleSeleccionado.cantidad} unidades</p>
@@ -268,7 +424,7 @@ export default function Garantias() {
                             placeholder="Ej. Batería defectuosa, sabor quemado"
                             value={motivo}
                             onChange={e => setMotivo(e.target.value)}
-                            className="bg-zinc-800 border border-zinc-700 text-white p-3 rounded-xl placeholder:text-zinc-500 focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 focus:outline-none transition-all"
+                            className="bg-zinc-800 border border-zinc-700 text-white p-3 rounded-xl placeholder:text-zinc-500 focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 focus:outline-none transition-all text-sm"
                         />
                     </div>
                 </div>
@@ -288,24 +444,62 @@ export default function Garantias() {
                             </label>
                         </div>
 
+                        {/* Opciones para Reembolso */}
+                        {tipo === 'devolucion' && (
+                            <div className="p-4 bg-zinc-950/60 rounded-xl border border-zinc-850 space-y-3">
+                                <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">
+                                    Método de Pago para la Devolución del Dinero
+                                </label>
+                                <div className="flex gap-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => setMetodoPagoReembolso('efectivo')}
+                                        className={`flex-1 py-2.5 px-3 rounded-lg text-xs font-bold transition-all border cursor-pointer ${
+                                            metodoPagoReembolso === 'efectivo'
+                                                ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40'
+                                                : 'bg-zinc-850 text-zinc-400 border-zinc-750 hover:bg-zinc-800'
+                                        }`}
+                                    >
+                                        💵 Efectivo
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setMetodoPagoReembolso('nequi')}
+                                        className={`flex-1 py-2.5 px-3 rounded-lg text-xs font-bold transition-all border cursor-pointer ${
+                                            metodoPagoReembolso === 'nequi'
+                                                ? 'bg-purple-500/20 text-purple-400 border-purple-500/40'
+                                                : 'bg-zinc-850 text-zinc-400 border-zinc-750 hover:bg-zinc-800'
+                                        }`}
+                                    >
+                                        📱 Nequi
+                                    </button>
+                                </div>
+                                <p className="text-[11px] text-zinc-500">
+                                    El valor será descontado automáticamente del bolsillo del producto original en {metodoPagoReembolso.toUpperCase()}.
+                                </p>
+                            </div>
+                        )}
+
                         {/* Opciones Adicionales para Cambio */}
                         {tipo === 'cambio' && (
                             <div className="p-4 bg-zinc-950/60 rounded-xl border border-zinc-850 space-y-4">
                                 <div className="flex flex-col gap-2">
-                                    <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Nuevo Producto (Reemplazo)</label>
-                                    <select 
-                                        value={nuevaVarianteId}
-                                        onChange={e => setNuevaVarianteId(e.target.value === "" ? "" : Number(e.target.value))}
-                                        className="bg-zinc-850 border border-zinc-700 text-white p-3 rounded-xl focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 focus:outline-none transition-all text-sm"
+                                    <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">Nuevo Producto (Reemplazo)</label>
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsNuevoProductoModalOpen(true)}
+                                        className="bg-zinc-850 border border-zinc-700 text-white p-3 rounded-xl focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 focus:outline-none text-left truncate flex justify-between items-center hover:bg-zinc-750 transition-all cursor-pointer text-sm"
                                     >
-                                        <option value="">Seleccionar del inventario...</option>
-                                        {variantes.filter(v => v.stock > 0).map(v => (
-                                            <option key={v.id} value={v.id}>{v.nombre} ({v.sabor}) - Disp: {v.stock}</option>
-                                        ))}
-                                    </select>
+                                        <span className="truncate">
+                                            {varianteReemplazo
+                                                ? `${varianteReemplazo.nombre} (${varianteReemplazo.sabor}) - Disp: ${varianteReemplazo.stock}`
+                                                : "Seleccionar del inventario..."}
+                                        </span>
+                                        <span className="text-zinc-500 text-xs ml-2">▼</span>
+                                    </button>
                                 </div>
                                 <div className="flex flex-col gap-2">
-                                    <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Precio de Venta (Nuevo)</label>
+                                    <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">Precio de Venta del Producto Nuevo</label>
                                     <input 
                                         type="number"
                                         placeholder="Ej. 35000"
@@ -314,6 +508,71 @@ export default function Garantias() {
                                         className="bg-zinc-850 border border-zinc-700 text-white p-3 rounded-xl placeholder:text-zinc-500 focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 focus:outline-none transition-all text-sm"
                                     />
                                 </div>
+
+                                {/* Selección de método de pago si hay excedente o devolución */}
+                                {calculoCambio?.badge === 'EXCEDENTE' && (
+                                    <div className="space-y-2 pt-2 border-t border-zinc-850">
+                                        <label className="text-[10px] font-bold text-amber-400 uppercase tracking-widest block">
+                                            Método de Pago para el Excedente
+                                        </label>
+                                        <div className="flex gap-3">
+                                            <button
+                                                type="button"
+                                                onClick={() => setMetodoPagoExcedente('efectivo')}
+                                                className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all border cursor-pointer ${
+                                                    metodoPagoExcedente === 'efectivo'
+                                                        ? 'bg-amber-500/20 text-amber-400 border-amber-500/40'
+                                                        : 'bg-zinc-850 text-zinc-400 border-zinc-750'
+                                                }`}
+                                            >
+                                                💵 Efectivo
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setMetodoPagoExcedente('nequi')}
+                                                className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all border cursor-pointer ${
+                                                    metodoPagoExcedente === 'nequi'
+                                                        ? 'bg-purple-500/20 text-purple-400 border-purple-500/40'
+                                                        : 'bg-zinc-850 text-zinc-400 border-zinc-750'
+                                                }`}
+                                            >
+                                                📱 Nequi
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {calculoCambio?.badge === 'REEMBOLSO' && (
+                                    <div className="space-y-2 pt-2 border-t border-zinc-850">
+                                        <label className="text-[10px] font-bold text-blue-400 uppercase tracking-widest block">
+                                            Método de Pago para la Devolución de la Diferencia
+                                        </label>
+                                        <div className="flex gap-3">
+                                            <button
+                                                type="button"
+                                                onClick={() => setMetodoPagoReembolso('efectivo')}
+                                                className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all border cursor-pointer ${
+                                                    metodoPagoReembolso === 'efectivo'
+                                                        ? 'bg-blue-500/20 text-blue-400 border-blue-500/40'
+                                                        : 'bg-zinc-850 text-zinc-400 border-zinc-750'
+                                                }`}
+                                            >
+                                                💵 Efectivo
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setMetodoPagoReembolso('nequi')}
+                                                className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all border cursor-pointer ${
+                                                    metodoPagoReembolso === 'nequi'
+                                                        ? 'bg-purple-500/20 text-purple-400 border-purple-500/40'
+                                                        : 'bg-zinc-850 text-zinc-400 border-zinc-750'
+                                                }`}
+                                            >
+                                                📱 Nequi
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         )}
                     </div>
@@ -322,7 +581,7 @@ export default function Garantias() {
                     <div className="flex flex-col justify-between">
                         <div className="bg-zinc-950 border border-zinc-850 p-6 rounded-2xl h-full flex flex-col justify-center items-center text-center">
                             {!detalleSeleccionado ? (
-                                <p className="text-zinc-500 font-medium">Selecciona un producto para ver el cálculo del reembolso o excedente.</p>
+                                <p className="text-zinc-500 font-medium">Selecciona una venta y un producto para ver el cálculo.</p>
                             ) : tipo === "devolucion" ? (
                                 <>
                                     <span className="bg-blue-500/20 text-blue-400 text-xs px-3 py-1 rounded-full font-bold uppercase mb-3 border border-blue-500/10">Reembolso</span>
@@ -332,7 +591,7 @@ export default function Garantias() {
                             ) : tipo === "cambio" ? (
                                 <>
                                     {!precioNuevo || !nuevaVarianteId ? (
-                                        <p className="text-zinc-500 font-medium">Completa los datos del cambio para calcular diferencias.</p>
+                                        <p className="text-zinc-500 font-medium">Selecciona el producto de reemplazo y su precio para calcular la diferencia.</p>
                                     ) : (
                                         <>
                                             <span className={`text-[10px] px-3 py-1 rounded-full font-bold uppercase mb-3 border ${
@@ -410,7 +669,7 @@ export default function Garantias() {
                                                         Cambio
                                                     </span>
                                                     <p className="text-zinc-300 text-xs">Por: {g.nuevo_producto_nombre}</p>
-                                                    <p className="text-zinc-450 text-[10px] font-mono">({g.nuevo_sabor})</p>
+                                                    <p className="text-zinc-455 text-[10px] font-mono">({g.nuevo_sabor})</p>
                                                     {g.excedente > 0 && <p className="text-xs text-amber-400 font-semibold">+${formatCurrency(g.excedente)} excedente</p>}
                                                     {g.diferencia_reembolso > 0 && <p className="text-xs text-blue-400 font-semibold">-${formatCurrency(g.diferencia_reembolso)} devuelto</p>}
                                                 </div>

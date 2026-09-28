@@ -5,6 +5,8 @@ export interface CompraDetalle {
     cajas: number;
     unidades_por_caja: number;
     costo_caja: number;
+    unidades_recibidas?: number;
+    unidades_compradas?: number;
 }
 
 export interface CompraCompleta {

@@ -342,53 +342,6 @@ export default function Inventario() {
             </div>
           </div>
         </div>
-
-        {/* Sidebar: Recommendations */}
-        <div className="xl:col-span-1">
-          <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-850 rounded-2xl p-6 shadow-xl space-y-6">
-            <h3 className="text-white font-bold text-lg flex items-center gap-2">
-              <span className="text-indigo-400">⚡</span> Recomendaciones
-            </h3>
-            
-            <div className="space-y-5">
-              <div className="flex gap-3">
-                <div className="w-8 h-8 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center flex-shrink-0 border border-indigo-500/20">
-                  <span className="text-sm">📊</span>
-                </div>
-                <div>
-                  <h4 className="text-sm font-semibold text-white">Valoración Total</h4>
-                  <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
-                    Sugerimos añadir el cálculo del costo total en bodega multiplicando el stock por el costo de importación para medir el capital invertido.
-                  </p>
-                </div>
-              </div>
-              
-              <div className="flex gap-3">
-                <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center flex-shrink-0 border border-amber-500/20">
-                  <span className="text-sm">🔔</span>
-                </div>
-                <div>
-                  <h4 className="text-sm font-semibold text-white">Alertas de Reposición</h4>
-                  <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
-                    Configura un límite de stock mínimo personalizado por producto para recibir notificaciones antes de que se agote.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex gap-3">
-                <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center flex-shrink-0 border border-emerald-500/20">
-                  <span className="text-sm">📥</span>
-                </div>
-                <div>
-                  <h4 className="text-sm font-semibold text-white">Exportar a Excel</h4>
-                  <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
-                    Añade un botón para exportar este reporte a formato CSV/Excel, ideal para realizar cruce de inventario físico mensual.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
   );

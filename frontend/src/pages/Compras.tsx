@@ -17,7 +17,6 @@ export default function Compras() {
   const [cajas, setCajas] = useState<number | "">("");
   const [unidadesCaja] = useState<number>(10);
   const [costoCaja, setCostoCaja] = useState<number | "">("");
-  const [costoEnvio, setCostoEnvio] = useState<number | "">("");
   const [productos, setProductos] = useState<ProductoCompra[]>([]);
 
   // Estados para Modal de Proveedores
@@ -31,6 +30,10 @@ export default function Compras() {
   const [isFormProductoVisible, setIsFormProductoVisible] = useState(false);
   const [editingProductoId, setEditingProductoId] = useState<number | null>(null);
   const [formProducto, setFormProducto] = useState({ nombre: "", referencia: "" });
+
+  // Estado para Modal de cambiar cantidad por caja
+  const [isFlavorModalOpen, setIsFlavorModalOpen] = useState(false);
+
 
   const fetchProveedores = async () => {
     try {
@@ -69,11 +72,10 @@ export default function Compras() {
 
   // Total compra
   const total = useMemo(() => {
-    const subtotal = productos.reduce((acc, item) => {
+    return productos.reduce((acc, item) => {
       return acc + item.cajas * item.costo_caja;
     }, 0);
-    return subtotal + (Number(costoEnvio) || 0);
-  }, [productos, costoEnvio]);
+  }, [productos]);
 
   // Agregar producto a lista de compras
   const agregarProducto = () => {
@@ -143,7 +145,7 @@ export default function Compras() {
     try {
       const payload: CompraPayload = {
         proveedor_id: proveedorId,
-        costo_envio: Number(costoEnvio) || 0,
+        costo_envio: 0,
         productos
       };
 
@@ -155,7 +157,6 @@ export default function Compras() {
       setProductoId(0);
       setCajas("");
       setCostoCaja("");
-      setCostoEnvio("");
     } catch (error) {
       console.error(error);
       toast.error("Error al registrar la compra");
@@ -290,6 +291,25 @@ export default function Compras() {
         <p className="text-zinc-400 mt-1">Registra compras de inventario a tus proveedores asociados.</p>
       </div>
 
+      {/* Modal Gestión de Sabores */}
+      <Modal
+          isOpen={isFlavorModalOpen}
+          onClose={() => {
+              setIsFlavorModalOpen(false);
+          }}
+          title={`Modificar la cantidad de productos por caja`}
+      >
+          <div className="space-y-5">
+              {/* Formulario de modificar */}
+              <div className="bg-zinc-950/80 p-4 rounded-xl border border-zinc-850 space-y-3">
+                  <h3 className="text-xs font-bold text-zinc-400 uppercase tracking-wider">
+                      INGRESAR EL NÚMERO DE PRODUCTOS POR CAJA
+                  </h3> 
+                  
+              </div>
+          </div>
+      </Modal>
+
       {/* Form */}
       <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-850 rounded-2xl p-6 shadow-xl">
         <div className="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
@@ -333,6 +353,14 @@ export default function Compras() {
           <div className="flex flex-col gap-2">
             <label className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">
               Cajas
+              <button
+                onClick={() => {
+                }}
+                className="bg-zinc-800 border border-zinc-700 hover:bg-zinc-750 text-white w-8 h-[30px] rounded-xl flex items-center justify-center font-bold transition-all cursor-pointer text-xl"
+                title="Gestionar sabores"
+              >
+                  +
+              </button>
             </label>
             <input 
               type="number"
@@ -416,26 +444,12 @@ export default function Compras() {
             })
           )}
         </div>
-      </div>
 
-      {/* Envio */}
-      <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-850 rounded-2xl p-6 shadow-xl">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
-          <div className="flex flex-col gap-2">
-            <label className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">
-              Costo de Envío (Opcional)
-            </label>
-            <input 
-              type="number"
-              placeholder="Ej. 15000"
-              value={costoEnvio}
-              onChange={(e) => handleNumChange(e.target.value, setCostoEnvio)} 
-              className="bg-zinc-800 border border-zinc-700 text-white p-3 rounded-xl placeholder:text-zinc-550 focus:ring-2 focus:ring-zinc-650 focus:outline-none transition-all"
-            />
-          </div>
+        <div className="pt-4 border-t border-zinc-850 flex justify-end">
           <button
             onClick={guardarCompra}
-            className="w-full bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white p-3.5 rounded-xl font-bold transition-all shadow-lg hover:shadow-emerald-500/10 active:scale-98 cursor-pointer h-[46px]"
+            disabled={productos.length === 0}
+            className="bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-6 py-3 rounded-xl font-bold transition-all shadow-lg hover:shadow-emerald-500/10 active:scale-98 cursor-pointer"
           >
             Confirmar y Registrar Compra
           </button>

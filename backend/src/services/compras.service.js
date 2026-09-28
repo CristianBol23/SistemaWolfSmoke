@@ -76,6 +76,19 @@ const ComprasService = {
                     JOIN productos pr ON dc.producto_id = pr.id
                     WHERE dc.compra_id = ?
                 `, [compra.id]);
+
+                for (const prod of compra.productos) {
+                    const prodRecData = await dbGet(`
+                        SELECT COALESCE(SUM(dr.cantidad), 0) as recibido
+                        FROM detalle_recepcion dr
+                        JOIN recepciones r ON dr.recepcion_id = r.id
+                        JOIN variantes v ON dr.variante_id = v.id
+                        WHERE r.compra_id = ? AND v.producto_id = ?
+                    `, [compra.id, prod.producto_id]);
+                    prod.unidades_recibidas = prodRecData.recibido || 0;
+                    prod.unidades_compradas = prod.cajas * prod.unidades_por_caja;
+                }
+
                 compra.unidades_recibidas = totalRecibido;
                 pendientes.push(compra);
             }
