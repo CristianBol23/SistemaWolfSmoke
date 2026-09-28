@@ -30,7 +30,7 @@ export default function Dashboard() {
         return (
             <div className="flex h-[60vh] items-center justify-center text-zinc-400">
                 <div className="flex flex-col items-center gap-3">
-                    <div className="w-8 h-8 border-4 border-zinc-700 border-t-emerald-500 rounded-full animate-spin"></div>
+                    <div className="w-8 h-8 border-4 border-zinc-700 border-t-amber-500 rounded-full animate-spin"></div>
                     <p className="animate-pulse font-medium">Cargando métricas del negocio...</p>
                 </div>
             </div>
@@ -50,102 +50,74 @@ export default function Dashboard() {
             {/* Header */}
             <div>
                 <h1 className="text-3xl font-extrabold text-white tracking-tight">Dashboard</h1>
-                <p className="text-zinc-450 mt-1">Resumen general del negocio y métricas clave en tiempo real.</p>
+                <p className="text-zinc-400 mt-1">Vista general del inventario, ventas recientes y movimiento de referencias.</p>
             </div>
 
-            {/* Main Financial Metrics */}
+            {/* General Metrics Cards (Re-focused on Operations & Inventory) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                 <MetricCard 
-                    title="Ventas Totales" 
-                    value={`$${formatCurrency(data.ventas)}`} 
+                    title="Total en Stock" 
+                    value={data.total_stock} 
                     color="indigo"
-                    icon={<span className="text-2xl">💰</span>}
-                    trend={{ value: `${data.cantidad_ventas_mes}`, label: "ventas este mes", positive: true }}
+                    icon={<span className="text-2xl">📦</span>}
+                    trend={{ value: "Físico", label: "unidades en inventario", positive: true }}
                 />
                 <MetricCard 
-                    title="Ganancias" 
-                    value={`$${formatCurrency(data.ganancias)}`} 
-                    color="emerald"
-                    icon={<span className="text-2xl">📈</span>}
-                    trend={{ value: "Histórico", label: "ganancia acumulada", positive: true }}
-                />
-                <MetricCard 
-                    title="Gastos" 
-                    value={`$${formatCurrency(data.gastos)}`} 
-                    color="rose"
-                    icon={<span className="text-2xl">📉</span>}
-                    trend={{ value: "Operación", label: "egresos registrados", positive: false }}
-                />
-                <MetricCard 
-                    title="Utilidad Neta" 
-                    value={`$${formatCurrency(data.utilidad)}`} 
+                    title="Stock Bajo (<= 3 Uds)" 
+                    value={data.productos_stock_bajo} 
                     color="amber"
-                    icon={<span className="text-2xl">💎</span>}
-                    trend={{ value: "Ganancia - Gasto", label: "balance neto", positive: data.utilidad >= 0 }}
+                    icon={<span className="text-2xl">⚠️</span>}
+                    trend={{ 
+                        value: data.productos_stock_bajo > 0 ? "Crítico" : "Óptimo", 
+                        label: data.productos_stock_bajo > 0 ? "requieren compra" : "inventario saludable", 
+                        positive: data.productos_stock_bajo === 0 
+                    }}
+                />
+                <MetricCard 
+                    title="Garantías Registradas" 
+                    value={data.total_garantias} 
+                    color="rose"
+                    icon={<span className="text-2xl">🔄</span>}
+                    trend={{ value: `$${formatCurrency(data.total_reembolsos)}`, label: "en reembolsos/devoluciones", positive: false }}
+                />
+                <MetricCard 
+                    title="Ventas del Mes" 
+                    value={data.cantidad_ventas_mes} 
+                    color="emerald"
+                    icon={<span className="text-2xl">⚡</span>}
+                    trend={{ value: `$${formatCurrency(data.ventas_mes)}`, label: "generados este mes", positive: true }}
                 />
             </div>
 
-            {/* Secondary Metrics (Inventory & Warranties) */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="bg-zinc-900/50 backdrop-blur-md border border-zinc-800 rounded-2xl p-6 flex items-center justify-between shadow-lg hover:border-zinc-750 transition-all">
-                    <div>
-                        <p className="text-xs font-bold text-zinc-450 uppercase tracking-wider mb-1">Total en Stock</p>
-                        <p className="text-3xl font-black text-white">{data.total_stock}</p>
-                        <p className="text-xs text-zinc-500 mt-1">Unidades físicas disponibles</p>
-                    </div>
-                    <div className="p-3.5 rounded-xl bg-zinc-800/80 text-2xl shadow-inner">📦</div>
-                </div>
-                
-                <div className="bg-zinc-900/50 backdrop-blur-md border border-zinc-800 rounded-2xl p-6 flex items-center justify-between shadow-lg hover:border-zinc-750 transition-all">
-                    <div>
-                        <p className="text-xs font-bold text-amber-500/80 uppercase tracking-wider mb-1">Prod. Stock Bajo</p>
-                        <p className="text-3xl font-black text-amber-400">{data.productos_stock_bajo}</p>
-                        <p className="text-xs text-amber-500/60 mt-1">
-                            {data.productos_stock_bajo > 0 ? "Requieren abastecimiento" : "Todo bajo control"}
-                        </p>
-                    </div>
-                    <div className="p-3.5 rounded-xl bg-amber-500/10 text-amber-400 text-2xl shadow-inner border border-amber-500/10">⚠️</div>
-                </div>
-
-                <div className="bg-zinc-900/50 backdrop-blur-md border border-zinc-800 rounded-2xl p-6 flex items-center justify-between shadow-lg hover:border-zinc-750 transition-all">
-                    <div>
-                        <p className="text-xs font-bold text-purple-400 uppercase tracking-wider mb-1">Garantías</p>
-                        <p className="text-3xl font-black text-white">{data.total_garantias}</p>
-                        <p className="text-xs text-zinc-500 mt-1">${formatCurrency(data.total_reembolsos)} reembolsados</p>
-                    </div>
-                    <div className="p-3.5 rounded-xl bg-purple-550/10 text-purple-400 text-2xl shadow-inner border border-purple-550/10">🔄</div>
-                </div>
-            </div>
-
-            {/* Caja y Valor de Inventario */}
+            {/* Resumen de Dinero y Ventas por Producto */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                {/* Caja Registradora / Métodos de Pago */}
+                {/* Métodos de Pago y Domicilio */}
                 <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-850 rounded-2xl p-6 shadow-xl space-y-4">
                     <h3 className="text-lg font-bold text-white flex items-center gap-2 border-b border-zinc-850 pb-3">
-                        <span>💰</span> Resumen de Caja y Métodos de Pago
+                        <span>💰</span> Resumen de Dinero en Transacciones
                     </h3>
-                    <div className="flex justify-between items-center bg-zinc-950/30 p-4 rounded-xl border border-zinc-850">
+                    <div className="flex justify-between items-center bg-zinc-950/40 p-4 rounded-xl border border-zinc-850">
                         <div>
-                            <span className="text-xs text-zinc-450 font-bold uppercase tracking-wider">Dinero Total en Caja</span>
+                            <span className="text-xs text-zinc-400 font-bold uppercase tracking-wider">Total Ingresado en Ventas</span>
                             <p className="text-3xl font-black text-emerald-450 mt-1">${formatCurrency(data.caja_total)}</p>
                         </div>
                         <div className="text-3xl opacity-75">🏦</div>
                     </div>
                     <div className="space-y-3">
                         <div className="flex justify-between items-center p-3 rounded-xl bg-zinc-900/60 border border-zinc-850">
-                            <span className="text-sm text-zinc-350 font-semibold flex items-center gap-2">
+                            <span className="text-sm text-zinc-300 font-semibold flex items-center gap-2">
                                 📱 Nequi
                             </span>
                             <span className="text-base font-extrabold text-white">${formatCurrency(data.caja_nequi)}</span>
                         </div>
                         <div className="flex justify-between items-center p-3 rounded-xl bg-zinc-900/60 border border-zinc-850">
-                            <span className="text-sm text-zinc-350 font-semibold flex items-center gap-2">
+                            <span className="text-sm text-zinc-300 font-semibold flex items-center gap-2">
                                 💵 Efectivo
                             </span>
                             <span className="text-base font-extrabold text-white">${formatCurrency(data.caja_efectivo)}</span>
                         </div>
                         <div className="flex justify-between items-center p-3 rounded-xl bg-zinc-900/60 border border-zinc-850">
-                            <span className="text-sm text-zinc-350 font-semibold flex items-center gap-2">
+                            <span className="text-sm text-zinc-300 font-semibold flex items-center gap-2">
                                 🛵 Ganancia por Domicilios
                             </span>
                             <span className="text-base font-extrabold text-amber-400">${formatCurrency(data.caja_domicilio)}</span>
@@ -153,19 +125,19 @@ export default function Dashboard() {
                     </div>
                 </div>
 
-                {/* Ventas Totales por Producto */}
+                {/* Ventas Totales por Producto (Referencia) */}
                 <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-850 rounded-2xl p-6 shadow-xl space-y-4">
                     <h3 className="text-lg font-bold text-white flex items-center gap-2 border-b border-zinc-850 pb-3">
-                        <span>🛒</span> Ventas Totales por Producto
+                        <span>📊</span> Ventas Totales por Referencia
                     </h3>
-                    <div className="flex justify-between items-center bg-zinc-950/30 p-4 rounded-xl border border-zinc-850">
+                    <div className="flex justify-between items-center bg-zinc-950/40 p-4 rounded-xl border border-zinc-850">
                         <div>
-                            <span className="text-xs text-zinc-450 font-bold uppercase tracking-wider">Total Vendido (Todos los Productos)</span>
+                            <span className="text-xs text-zinc-400 font-bold uppercase tracking-wider">Total Acumulado en Productos</span>
                             <p className="text-3xl font-black text-indigo-400 mt-1">
                                 ${formatCurrency(data.ventas_por_producto.reduce((sum, p) => sum + p.total_ventas, 0))}
                             </p>
                         </div>
-                        <div className="text-3xl opacity-75">📊</div>
+                        <div className="text-3xl opacity-75">📈</div>
                     </div>
                     <div className="space-y-2 max-h-[280px] overflow-y-auto pr-1">
                         {data.ventas_por_producto.length === 0 ? (
@@ -236,7 +208,7 @@ export default function Dashboard() {
                 <div className="lg:col-span-2 bg-zinc-900/40 backdrop-blur-md border border-zinc-850 rounded-2xl overflow-hidden shadow-xl">
                     <div className="p-6 border-b border-zinc-850 bg-zinc-900/55 flex justify-between items-center">
                         <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                            <span className="text-green-400">⚡</span> Ventas Recientes
+                            <span className="text-emerald-400">⚡</span> Ventas Recientes
                         </h3>
                     </div>
                     <div className="divide-y divide-zinc-850/60">
@@ -278,12 +250,12 @@ export default function Dashboard() {
                     </div>
                 </div>
 
-                {/* Sidebar: Top Products & Activity */}
+                {/* Sidebar: Top Products (por Referencia) & Activity */}
                 <div className="space-y-8">
-                    {/* Top Productos */}
+                    {/* Más Vendidos por Referencia */}
                     <div className="bg-zinc-900/40 backdrop-blur-md border border-zinc-850 rounded-2xl p-6 shadow-xl">
                         <h3 className="text-lg font-bold text-white flex items-center gap-2 mb-6">
-                            <span className="text-amber-400">🔥</span> Más Vendidos
+                            <span className="text-amber-400">🔥</span> Referencias Más Vendidas
                         </h3>
                         {data.productos_mas_vendidos.length === 0 ? (
                             <p className="text-center text-zinc-550 text-sm py-4">No hay datos suficientes de ventas.</p>
@@ -300,11 +272,15 @@ export default function Dashboard() {
                                                     <p className="font-semibold text-white text-sm group-hover:text-amber-400 transition-colors">
                                                         {prod.producto_nombre}
                                                     </p>
-                                                    <p className="text-xs text-zinc-455">{prod.sabor}</p>
+                                                    {prod.referencia && (
+                                                        <span className="text-xs text-zinc-400 font-mono">
+                                                            {prod.referencia}
+                                                        </span>
+                                                    )}
                                                 </div>
                                                 <span className="font-bold text-white text-sm">
                                                     {prod.total_vendido}{" "}
-                                                    <span className="text-zinc-555 font-normal text-xs">uds</span>
+                                                    <span className="text-zinc-500 font-normal text-xs">uds</span>
                                                 </span>
                                             </div>
                                             <div className="w-full bg-zinc-850 rounded-full h-1.5 overflow-hidden border border-zinc-800">

@@ -16,8 +16,10 @@ export interface VentaReciente {
 }
 
 export interface ProductoVendido {
+    id?: number;
     producto_nombre: string;
-    sabor: string;
+    referencia?: string;
+    sabor?: string;
     total_vendido: number;
 }
 
